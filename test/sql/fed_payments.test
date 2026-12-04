@@ -1,0 +1,59 @@
+# description: Published data over VGI using synthetic fixtures.
+# group: [fed_payments]
+require vgi
+require-env FED_PAYMENTS_WORKER
+
+statement ok
+LOAD json;
+
+statement ok
+ATTACH 'fed_payments' (TYPE vgi, LOCATION '{FED_PAYMENTS_WORKER}');
+
+query I
+SELECT count(*) > 0 FROM fed_payments.data.datasets;
+----
+1
+
+query III
+SELECT count(*), min(source_row), max(source_row) FROM fed_payments.data.records('dcpc_2023', '17cc32cfa795a45c4540', 'data');
+----
+5000	2	5001
+
+query TTT
+SELECT record_json->>'c0001', record_json->>'c0002', record_json->>'c0004' FROM fed_payments.data.records('dcpc_2023', '17cc32cfa795a45c4540', 'data', row_limit := 1);
+----
+000000	9007199254740993	#N/A
+
+query II
+SELECT min(source_row), max(source_row) FROM fed_payments.data.records('dcpc_2023', '17cc32cfa795a45c4540', 'data', row_offset := 2047, row_limit := 2);
+----
+2049	2050
+
+statement error
+SELECT * FROM fed_payments.data.files('nonexistent');
+----
+<REGEX>:.*Unknown dataset_id.*
+
+query TTT
+SELECT respondent_id, transaction_id, amount_usd::VARCHAR FROM fed_payments.research.payment_records(2025, 'transaction', '779699975edbc500fc8a', member := 'dcpc_2025_tranlevel_public.csv') ORDER BY respondent_id, transaction_id, source_row;
+----
+001	01	12.340000
+001	01	42.000000
+001	02	NULL
+002	01	9007199254740993.250000
+
+query TR
+SELECT respondent_id, daily_weight FROM fed_payments.research.payment_records(2025, 'day', '779699975edbc500fc8a', member := 'dcpc_2025_daylevel_public.csv') ORDER BY respondent_id;
+----
+001	1.25
+002	2
+
+query I
+SELECT count(DISTINCT edition || '/' || record_level) FROM fed_payments.research.variables;
+----
+18
+
+query III
+SELECT count(*), count(DISTINCT record_id), count(DISTINCT (respondent_id, diary_day, transaction_id)) FROM fed_payments.research.payment_records(2025, 'transaction', '779699975edbc500fc8a', member := 'dcpc_2025_tranlevel_public.csv');
+----
+4	4	3

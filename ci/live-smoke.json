@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "catalog": "fed_payments",
+  "worker": [
+    "bin/vgi-fed-payments-worker"
+  ],
+  "checks": [
+    {
+      "sql": "SELECT count(*) > 30000 AND count(DISTINCT record_id) = count(*) AND count(amount_usd) > 30000 FROM fed_payments.research.payment_records(2025, 'transaction', '779699975edbc500fc8a', member := 'dcpc_2025_tranlevel_public.csv')",
+      "rows": [
+        [
+          true
+        ]
+      ]
+    }
+  ]
+}

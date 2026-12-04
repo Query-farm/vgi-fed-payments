@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "catalog": "fed_payments",
+  "worker": ["bin/vgi-fed-payments-worker"],
+  "checks": [
+    {
+      "name": "multiple_batches",
+      "sql": "SELECT count(*), count(DISTINCT source_row), min(source_row), max(source_row) FROM fed_payments.data.records('dcpc_2023', '17cc32cfa795a45c4540', 'data')",
+      "rows": [[5000, 5000, 2, 5001]]
+    },
+    {
+      "name": "lossless_source",
+      "sql": "SELECT record_json->>'c0001', record_json->>'c0002', record_json->>'c0004' FROM fed_payments.data.records('dcpc_2023', '17cc32cfa795a45c4540', 'data', row_limit := 1)",
+      "rows": [["000000", "9007199254740993", "#N/A"]]
+    },
+    {
+      "name": "provenance",
+      "sql": "SELECT count(DISTINCT source_sha256), bool_and(length(source_sha256)=64), min(retrieved_at)::VARCHAR FROM fed_payments.data.records('dcpc_2023', '17cc32cfa795a45c4540', 'data')",
+      "rows": [[1, true, "2026-12-04 12:00:00"]]
+    },
+    {
+      "name": "exact_payment_amounts",
+      "sql": "SELECT respondent_id, transaction_id, amount_usd::VARCHAR FROM fed_payments.research.payment_records(2025, 'transaction', '779699975edbc500fc8a', member := 'dcpc_2025_tranlevel_public.csv') ORDER BY respondent_id, transaction_id, source_row",
+      "rows": [
+        ["001", "01", "12.340000"],
+        ["001", "01", "42.000000"],
+        ["001", "02", null],
+        ["002", "01", "9007199254740993.250000"]
+      ]
+    },
+    {
+      "name": "unselected_weights",
+      "sql": "SELECT respondent_id, daily_weight, daily_weight_all FROM fed_payments.research.payment_records(2025, 'day', '779699975edbc500fc8a', member := 'dcpc_2025_daylevel_public.csv') ORDER BY respondent_id",
+      "rows": [["001", 1.25, 1.5], ["002", 2.0, 2.5]]
+    },
+    {
+      "name": "edition_schema",
+      "sql": "SELECT count(DISTINCT edition || '/' || record_level) FROM fed_payments.research.variables",
+      "rows": [[18]]
+    },
+    {
+      "name": "preserved_natural_key_duplicates",
+      "sql": "SELECT count(*), count(DISTINCT record_id), count(DISTINCT (respondent_id, diary_day, transaction_id)) FROM fed_payments.research.payment_records(2025, 'transaction', '779699975edbc500fc8a', member := 'dcpc_2025_tranlevel_public.csv')",
+      "rows": [[4, 4, 3]]
+    }
+  ]
+}
